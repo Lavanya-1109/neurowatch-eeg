@@ -1,0 +1,78 @@
+# 🧠 NeuroWatch: EEG seizure detection with Machine Learning
+
+An end-to-end ML project: read 1-second EEG brain-signal windows and detect **epileptic seizures**,
+with a live demo app, honest evaluation and explanations.
+
+## Run it (5 minutes)
+
+1. Put `Epileptic Seizure Recognition.csv` (the Kaggle / UCI file) into `data/`.
+2. In a terminal (Python 3.12 recommended):
+
+```bash
+python3 -m venv .venv
+```
+```bash
+source .venv/bin/activate
+```
+```bash
+pip install -r requirements.txt
+```
+```bash
+python scripts/train.py
+```
+```bash
+streamlit run app/app.py
+```
+
+`train.py` takes 1 to 3 minutes: it trains all models, writes `models/`, `figures/` and `results/metrics.json`.
+After training, rebuild the slides with your own numbers: `python scripts/make_ppt.py`.
+Tests: `python -m pytest -q`.
+
+The ready-made deck is `NeuroWatch_Presentation.pptx` (15 slides; speaker notes on the demo slide).
+Prepare for questions with `VIVA_QA.md`.
+
+## The ML pipeline
+
+| Stage | What we did | Code |
+|---|---|---|
+| Problem | seizure vs normal brain activity (binary) and 5-way brain-state classification | |
+| Data | Bonn EEG: 11,500 one-second segments, 500 recordings, 178 samples at ~173.6 Hz, 5 balanced classes | `src/eeg/data.py` |
+| EDA | amplitude, spectra, example signals | `scripts/train.py` section 2 |
+| Split | **by recording** (300 / 100 / 100) so near-identical segments never leak between train and test | `split_by_recording` |
+| Features | 19 time and frequency features (band powers, Hjorth, line length ...) | `src/eeg/features.py` |
+| Models | Logistic Regression, Random Forest, Gradient Boosting, **1D CNN** (PyTorch), soft-vote ensemble | `src/eeg/models.py`, `cnn.py` |
+| Selection | GroupKFold CV on train recordings; validation set picks model and alarm threshold | `train.py` |
+| Test | used once: accuracy, macro-F1, sensitivity, specificity, ROC/PR, confusion, calibration | `train.py` |
+| Trust | calibration, abstention (selective prediction), occlusion explanations | `explain.py` |
+| Deploy | Streamlit app: live monitor, segment explorer, upload, report | `app/app.py` |
+
+## Results (unseen test recordings; from `results/metrics.json`)
+
+| Model | Seizure ROC-AUC | Sensitivity | Specificity | 5-class accuracy | 5-class macro-F1 |
+|---|---|---|---|---|---|
+| Logistic Regression | 0.995 | 0.976 | 0.953 | 0.698 | 0.697 |
+| Random Forest | 0.998 | 0.998 | 0.956 | 0.730 | 0.728 |
+| Gradient Boosting | 0.995 | 0.987 | 0.951 | 0.719 | 0.719 |
+| 1D CNN | 0.993 | 0.978 | 0.951 | 0.728 | 0.722 |
+| **Ensemble** (best on validation) | 0.998 | 0.985 | 0.954 | **0.743** | **0.740** |
+
+* Operating threshold for sensitivity/specificity is chosen on **validation** data (best Youden's J among
+  thresholds with at least 95% sensitivity). The test set is used once.
+* Precision per 1-second window is about 0.84 (about 85 false positives on 1,840 normal test segments).
+  The demo requires the signal to stay suspicious for 2 windows in a row to reduce false alarms.
+* **Leakage experiment:** same Random Forest scores 80.3% (random row split) vs 73.5% (split by recording) on
+  5 classes. The honest number is the lower one.
+* Hard cases: tumour-region vs healthy-region interictal EEG, and eyes open vs eyes closed.
+* Selective prediction: answering only when confidence is at least 0.9 keeps 27% of segments at 97.7% accuracy.
+
+Your own run will differ slightly (the CNN is not bit-for-bit deterministic across machines). Quote the numbers
+from **your** `results/metrics.json`.
+
+## Limitations (say these out loud in the viva)
+
+* One public dataset, single EEG channel; no patient IDs in the file, so recordings from the same person can land
+  in different splits. Patient-level generalisation is untested.
+* Short, pre-selected segments; real clinical EEG is multi-channel, noisy and much longer.
+* Research demo, **not a medical device**.
+* Dataset: Andrzejak et al. 2001, Phys. Rev. E 64, 061907 (UCI "Epileptic Seizure Recognition"). Check the
+  reference details before submitting.

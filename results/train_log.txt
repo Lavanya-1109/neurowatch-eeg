@@ -1,0 +1,37 @@
+
+======== 1. DATA ========
+segments (11500, 178), recordings 500, classes [2300, 2300, 2300, 2300, 2300]
+{'train': (6900, 300), 'val': (2300, 100), 'test': (2300, 100)} (segments, recordings)
+
+======== 2. EXPLORATORY DATA ANALYSIS ========
+EDA figures saved. No missing values; 5 classes perfectly balanced (2300 each).
+
+======== 3. WHY THE SPLIT MATTERS (leakage experiment) ========
+5-class accuracy  random row split: 0.803   split by recording: 0.735
+
+======== 4. MODELS: cross-validation on TRAIN recordings (GroupKFold) ========
+Logistic Regression      CV macro-F1 0.704 +- 0.032
+Random Forest            CV macro-F1 0.740 +- 0.025
+Gradient Boosting        CV macro-F1 0.736 +- 0.029
+
+======== 5. TRAINING ========
+Logistic Regression      trained in 0.5s
+Random Forest            trained in 2.0s
+Gradient Boosting        trained in 2.6s
+1D CNN (deep learning)   trained in 48.2s, best val macro-F1 0.712
+
+======== 6. EVALUATION (validation picks the threshold; TEST is used once) ========
+Logistic Regression      5-class acc 0.698 macroF1 0.697 | seizure AUC 0.9951 sens 0.976 spec 0.953
+Random Forest            5-class acc 0.730 macroF1 0.728 | seizure AUC 0.9980 sens 0.998 spec 0.956
+Gradient Boosting        5-class acc 0.719 macroF1 0.719 | seizure AUC 0.9949 sens 0.987 spec 0.951
+1D CNN (deep learning)   5-class acc 0.728 macroF1 0.722 | seizure AUC 0.9934 sens 0.978 spec 0.951
+Ensemble (soft vote)     5-class acc 0.743 macroF1 0.740 | seizure AUC 0.9975 sens 0.985 spec 0.954
+best model by VALIDATION macro-F1: Ensemble (soft vote)
+selective prediction: {'conf>=0.00': (1.0, 0.743), 'conf>=0.50': (0.929, 0.765), 'conf>=0.70': (0.535, 0.888), 'conf>=0.90': (0.269, 0.977)}
+
+======== 7. INTERPRETATION ========
+top features: [('hjorth_complexity', 0.052143548408974394), ('line_length', 0.027266447885299045), ('rel_gamma', 0.011625233071509386), ('rel_alpha', 0.009416382965207748), ('hjorth_mobility', 0.005212757374835138)]
+
+======== 8. PIPELINE DIAGRAM ========
+
+saved results/metrics.json, models/, figures/
