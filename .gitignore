@@ -18,19 +18,3 @@ models/
 *.dmg
 .env
 .env.*
-
-# LaTeX report: generated assets and build files (rebuilt by scripts/make_report.py)
-report/figures/*.pdf
-report/figures/*.png
-report/generated/
-report/*.aux
-report/*.log
-report/*.toc
-report/*.lof
-report/*.lot
-report/*.out
-report/*.fls
-report/*.fdb_latexmk
-report/*.synctex.gz
-report/chapters/*.aux
-report/main.pdf

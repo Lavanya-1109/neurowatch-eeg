@@ -79,7 +79,7 @@ bg.line.fill.background()
 text(s, 0.8, 2.0, 11.5, 1.2, "🧠 NeuroWatch", 54, True, RGBColor(255, 255, 255))
 text(s, 0.8, 3.2, 11.5, 1.2, "Detecting epileptic seizures from EEG brain signals with Machine Learning", 28, False, RGBColor(200, 210, 230))
 text(s, 0.8, 5.3, 11.5, 0.6, "ML Laboratory Project  ·  Third Year, Computer Engineering", 18, False, RGBColor(150, 160, 185))
-text(s, 0.8, 5.8, 11.5, 0.6, "Your Name  ·  Roll No.  ·  Guide / Examiner", 16, False, RGBColor(150, 160, 185))
+text(s, 0.8, 5.8, 11.5, 0.6, "Lavanya Sharma  ·  Roll No. 1024030227  ·  Guide: Dr. Manisha Panjeta", 16, False, RGBColor(150, 160, 185))
 
 # 2 ----- problem
 s = slide("Why this problem?", "Epilepsy is among the most common neurological disorders. The key idea: an automated EEG reader can watch continuously.")
