@@ -29,7 +29,7 @@ After training, rebuild the slides with your own numbers: `python scripts/make_p
 Tests: `python -m pytest -q`.
 
 The ready-made deck is `NeuroWatch_Presentation.pptx` (15 slides; speaker notes on the demo slide).
-The project report is `NeuroWatch_Report.pdf` (15 pages).
+The project report is `NeuroWatch_Report.pdf` (23 pages).
 Prepare for questions with `VIVA_QA.md`.
 
 ## The app (what you will see)
