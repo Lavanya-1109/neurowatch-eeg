@@ -59,7 +59,7 @@ offline, system fonts are used.
 | Data | Bonn EEG: 11,500 one-second segments, 500 recordings, 178 samples at ~173.6 Hz, 5 balanced classes | `src/eeg/data.py` |
 | EDA | amplitude, spectra, example signals | `scripts/train.py` section 2 |
 | Split | **by recording** (300 / 100 / 100) so near-identical segments never leak between train and test | `split_by_recording` |
-| Features | 19 time and frequency features (band powers, Hjorth, line length ...) | `src/eeg/features.py` |
+| Features | 20 time and frequency features (band powers, Hjorth, line length ...) | `src/eeg/features.py` |
 | Models | Logistic Regression, Random Forest, Gradient Boosting, **1D CNN** (PyTorch), soft-vote ensemble | `src/eeg/models.py`, `cnn.py` |
 | Selection | GroupKFold CV on train recordings; validation set picks model and alarm threshold | `train.py` |
 | Test | used once: accuracy, macro-F1, sensitivity, specificity, ROC/PR, confusion, calibration | `train.py` |
@@ -68,25 +68,27 @@ offline, system fonts are used.
 
 ## Results (unseen test recordings; from `results/metrics.json`)
 
-| Model | Seizure ROC-AUC | Sensitivity | Specificity | 5-class accuracy | 5-class macro-F1 |
-|---|---|---|---|---|---|
-| Logistic Regression | 0.995 | 0.976 | 0.953 | 0.698 | 0.697 |
-| Random Forest | 0.998 | 0.998 | 0.956 | 0.730 | 0.728 |
-| Gradient Boosting | 0.995 | 0.987 | 0.951 | 0.719 | 0.719 |
-| 1D CNN | 0.993 | 0.978 | 0.951 | 0.728 | 0.722 |
-| **Ensemble** (best on validation) | 0.998 | 0.985 | 0.954 | **0.743** | **0.740** |
+<!-- RESULTS:START -->
+| Model | Seizure ROC-AUC | Sensitivity | Specificity | Precision | 5-class accuracy | 5-class macro-F1 |
+|---|---|---|---|---|---|---|
+| Logistic Regression | 0.995 | 0.976 | 0.953 | 0.838 | 0.697 | 0.695 |
+| Random Forest | 0.998 | 0.998 | 0.960 | 0.863 | 0.728 | 0.725 |
+| Gradient Boosting | 0.995 | 0.987 | 0.951 | 0.835 | 0.719 | 0.719 |
+| 1D CNN | 0.996 | 0.976 | 0.972 | 0.898 | 0.730 | 0.728 |
+| **Ensemble (soft vote) (best on validation)** | 0.998 | 0.970 | 0.976 | 0.908 | 0.734 | 0.732 |
 
-* Operating threshold for sensitivity/specificity is chosen on **validation** data (best Youden's J among
-  thresholds with at least 95% sensitivity). The test set is used once.
-* Precision per 1-second window is about 0.84 (about 85 false positives on 1,840 normal test segments).
-  The demo requires the signal to stay suspicious for 2 windows in a row to reduce false alarms.
-* **Leakage experiment:** same Random Forest scores 80.3% (random row split) vs 73.5% (split by recording) on
-  5 classes. The honest number is the lower one.
+* Operating threshold (sensitivity / specificity / precision) is chosen on **validation** data: best Youden's J among
+  thresholds with at least 95% sensitivity. The test set is used once.
+* Best model (Ensemble (soft vote)): per 1-second window, precision 0.91 (45 false positives among
+  1,840 normal test segments). The app requires the signal to stay suspicious for several windows in a row to reduce false alarms.
+* **Leakage experiment:** the same Random Forest scores 79.9% with a random row split and
+  73.4% when whole recordings are held out (5 classes). The honest number is the lower one.
 * Hard cases: tumour-region vs healthy-region interictal EEG, and eyes open vs eyes closed.
-* Selective prediction: answering only when confidence is at least 0.9 keeps 27% of segments at 97.7% accuracy.
+* Selective prediction: answering only when confidence is at least 0.9 keeps 26% of segments at 97.7% accuracy.
 
-Your own run will differ slightly (the CNN is not bit-for-bit deterministic across machines). Quote the numbers
-from **your** `results/metrics.json`.
+These numbers are regenerated from `results/metrics.json` by `scripts/sync_docs.py` (run at the end of `scripts/train.py`).
+The CNN is not bit-for-bit deterministic across machines, so a retrain on another computer gives slightly different values.
+<!-- RESULTS:END -->
 
 ## Limitations (say these out loud in the viva)
 

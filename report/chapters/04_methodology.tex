@@ -1,0 +1,96 @@
+\chapter{Methodology}\label{ch:method}
+
+\section{Overall pipeline}
+Figure~\ref{fig:pipeline} gives the sequence of steps. Steps 1 to 7 are implemented in one script, which can be rerun end to end; step 8 is the application described in Chapter~\ref{ch:system}.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.97\linewidth]{figures/fig_pipeline}
+\caption{The machine-learning pipeline, from raw recordings to deployment.}\label{fig:pipeline}
+\end{figure}
+
+\section{Problem formulation}
+All models are trained on the five-state problem and output a probability vector $\hat{p}(x)\in[0,1]^5$ over the states, with $\hat{p}_{0}(x)$ the probability of seizure. The seizure-versus-rest decision uses $\hat{p}_0(x)\ge\tau$; no separate binary model is trained. A window is a positive if its true class is seizure.
+
+\section{Feature extraction}
+The classical models operate on 20 features computed for each 178-sample window $x_1,\dots,x_{N}$ (Table~\ref{tab:features}). The power spectrum is estimated with Welch's method \cite{welch1967}, using segments of 64 samples with 50\,\% overlap and a 256-point transform, and is restricted to $0.5$ to $60$~Hz. Let $P(f)$ be the resulting power spectral density, $\Delta x_t = x_{t+1}-x_t$, and $\operatorname{var}$ the sample variance. The Hjorth parameters \cite{hjorth1970} are
+\[
+\text{mobility}=\sqrt{\frac{\operatorname{var}(\Delta x)}{\operatorname{var}(x)}},\qquad
+\text{complexity}=\frac{\text{mobility}(\Delta x)}{\text{mobility}(x)},
+\]
+and the normalised spectral entropy is $-\sum_k q_k\log_2 q_k/\log_2 K$, where $q_k=P(f_k)/\sum_j P(f_j)$ and $K$ is the number of frequency bins.
+
+\begin{table}[htbp]\centering\small
+\caption{The 20 features used by the classical models.}\label{tab:features}
+\begin{tabular}{@{}p{2.6cm}p{3.7cm}p{6.6cm}@{}}
+\toprule
+Group & Feature & Definition\\
+\midrule
+Amplitude & mean, std, min, max, peak-to-peak, RMS & basic statistics of the window in $\mu$V\\
+Shape & skewness, kurtosis & third and fourth standardised moments\\
+Activity & line length & $\sum_t |\Delta x_t|$\\
+ & zero-crossing rate & fraction of sign changes after removing the mean\\
+Hjorth & mobility, complexity & as defined above\\
+Spectrum & log total power & $\log_{10}\sum_f P(f)$\\
+ & relative band power (5 features) & share of power in $\delta$ (0.5--4), $\theta$ (4--8), $\alpha$ (8--13), $\beta$ (13--30) and $\gamma$ (30--60 Hz)\\
+ & spectral entropy & normalised Shannon entropy of the spectrum\\
+ & peak frequency & frequency of the maximum of $P(f)$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Classical models}
+Three models are trained on the standardised or raw features (Appendix Table~\ref{tab:hparams} lists the hyperparameters):
+\begin{itemize}
+  \item \textbf{Logistic regression} with L2 regularisation, preceded by standardisation of the features. It is the linear baseline.
+  \item \textbf{Random forest} \cite{breiman2001} with 400 trees.
+  \item \textbf{Gradient boosting} \cite{friedman2001}, the histogram-based implementation of scikit-learn \cite{pedregosa2011}, with 250 boosting iterations and a learning rate of $0.08$.
+\end{itemize}
+They are first compared by five-fold cross-validation on the training recordings, with folds that keep the recordings together (grouped $k$-fold), and then trained on the whole training part.
+
+\section{One-dimensional convolutional network}
+The network reads the raw window, scaled by one global constant, the standard deviation of the training data. The scaling is global and not per segment on purpose: the amplitude of a segment is the strongest single cue for seizure, and per-segment normalisation would remove it. Figure~\ref{fig:cnn} shows the architecture. Three blocks of convolution, batch normalisation \cite{ioffe2015} and ReLU, each followed by max-pooling of size two, reduce the length of the sequence from 178 to 22 samples while the number of channels grows from \CnnWidth\ to $4\times\CnnWidth$. A global average and a global maximum over time are concatenated, passed through dropout \cite{srivastava2014} with probability \CnnDrop, and a linear layer produces five logits. The network has \CnnParams{} trainable parameters.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.97\linewidth]{figures/fig_cnn}
+\caption{Architecture of the one-dimensional CNN. ``Conv $k$'' is a convolution with kernel size $k$.}\label{fig:cnn}
+\end{figure}
+
+Training minimises the cross-entropy loss with AdamW \cite{loshchilov2019} (learning rate $2\times10^{-3}$, weight decay $10^{-4}$, batches of 128) under a one-cycle learning-rate schedule \cite{smith2019} for 40 epochs. Three random augmentations are applied to every training batch to reduce over-fitting: a gain drawn uniformly from $[0.8,1.2]$, additive Gaussian noise with a standard deviation of $0.05$ in scaled units, and a circular time shift of up to $\pm20$ samples. After every epoch the validation macro-F1 is computed, and the weights of the best epoch (epoch \CnnBestEpoch) are kept.
+
+\section{Ensemble}
+The ensemble averages the class-probability vectors of the four models with equal weights (soft voting). The members make partly different mistakes, because they see the signal in different ways, so the average is expected to be more stable than any single member.
+
+\section{Model selection and the alarm threshold}\label{sec:threshold-method}
+The model that is reported as the final one is the one with the highest macro-F1 on the validation part. The threshold $\tau$ for seizure detection is also selected on the validation part. Among all thresholds that catch at least 95\,\% of the validation seizure windows, the one with the largest value of Youden's index \cite{youden1950},
+\[
+J(\tau)=\text{sensitivity}(\tau)+\text{specificity}(\tau)-1,
+\]
+is chosen. The requirement of high sensitivity reflects the fact that a missed seizure is costlier than a false alarm; Youden's index then picks the most specific operating point that still satisfies it. A default of $\tau=0.5$ is reported alongside for comparison. Test data play no role in this choice.
+
+\section{Evaluation metrics}
+Let TP, FP, TN and FN denote the counts of true and false positives and negatives for seizure versus rest. The binary metrics are
+\[
+\text{sensitivity}=\frac{TP}{TP+FN},\quad
+\text{specificity}=\frac{TN}{TN+FP},\quad
+\text{precision}=\frac{TP}{TP+FP},\quad
+F_1=\frac{2TP}{2TP+FP+FN}.
+\]
+The ROC curve plots sensitivity against $1-$specificity over all thresholds, and the area under it (ROC-AUC) is the probability that a random seizure window receives a higher score than a random non-seizure window \cite{fawcett2006}. Precision--recall curves are shown as well, because precision depends on the class ratio and is not visible in the ROC curve \cite{davis2006}. For the five-state problem the accuracy and the macro-averaged $F_1$ (the unweighted mean of the five class-wise $F_1$ scores) are reported; since the classes are balanced, the two are close.
+
+\textbf{Calibration.} The expected calibration error of the seizure probability is computed on ten equal-width bins $B_m$ of the predicted probability,
+\[
+\text{ECE}=\sum_{m=1}^{10}\frac{|B_m|}{n}\,\bigl|\,\overline{y}(B_m)-\overline{\hat{p}}(B_m)\,\bigr|,
+\]
+where $\overline{y}$ is the observed frequency of seizure and $\overline{\hat{p}}$ the mean predicted probability in the bin \cite{guo2017}.
+
+\textbf{Selective prediction.} The confidence of a prediction is the largest class probability. For a confidence threshold $c$, the coverage is the share of windows with confidence of at least $c$ and the selective accuracy is the accuracy on those windows \cite{geifman2017}.
+
+\textbf{Uncertainty of the estimates.} With only 100 test recordings, a single point estimate says little about the sampling error. The recordings of the test part are therefore resampled with replacement 1000 times (a cluster bootstrap, because segments of one recording are not independent), all metrics are recomputed with the thresholds kept fixed, and the 2.5th and 97.5th percentiles give 95\,\% intervals \cite{efron1993}.
+
+\section{Explanation methods}
+\textbf{Permutation importance.} For the random forest, each feature of the validation set is shuffled in turn, and the resulting drop in macro-F1 (averaged over three shuffles) is the importance of the feature.
+
+\textbf{Occlusion.} For a single window, a stretch of 16 samples is replaced by the mean of the window and the drop in the probability of the target class is recorded. The stretch is moved along the window in steps of four samples, and the importance of a sample is the average drop over all positions that covered it \cite{zeiler2014}.
+
+\section{Event-level evaluation of the alarm logic}\label{sec:replay-method}
+A segment-level score does not show how the system behaves on a continuous recording. To approximate that situation, a healthy test recording (12~s) is joined to a seizure test recording (14~s), so that the true onset is known exactly. The signal is scored with overlapping windows of 178 samples and a hop of 89 samples. An alarm is raised at the end of the first window for which the seizure probability has been at least $\tau$ in $N=2$ consecutive windows (thresholds below $0.02$ are raised to $0.02$, as in the application). An alarm before the stitch point counts as a false alarm; an alarm after it is a detection, and its delay is the time from the stitch point to the end of the alarming window. This procedure has an obvious limitation: the junction between two unrelated recordings is an artificial event, and the healthy part is short. It is used as an illustration of the alarm logic and not as a clinical performance estimate.

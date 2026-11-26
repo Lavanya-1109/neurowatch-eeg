@@ -1,0 +1,72 @@
+\chapter{Dataset and Exploratory Analysis}\label{ch:data}
+
+\section{Source and acquisition}
+The data come from the Epilepsy Research Group at the University of Bonn \cite{andrzejak2001}. The collection consists of five sets, labelled A to E, with 100 single-channel EEG recordings each. Every recording is 23.6~s long (4096 samples) and was sampled at $173.61$~Hz. The recordings have the bandwidth of the acquisition system, $0.5$ to $85$~Hz; the 40~Hz low-pass filter mentioned in the original paper was not applied to the files that are distributed, so the spectral content above 40~Hz is still present.
+
+\begin{itemize}
+  \item \textbf{Sets A and B:} scalp EEG from healthy volunteers, with eyes open (A) and eyes closed (B).
+  \item \textbf{Sets C and D:} intracranial EEG from epilepsy patients during seizure-free intervals, recorded from the hippocampal formation of the opposite hemisphere (C) and from within the epileptogenic zone (D).
+  \item \textbf{Set E:} intracranial EEG recorded during seizures.
+\end{itemize}
+Because the recordings are described as being of different brain regions and different recording techniques (scalp versus intracranial), the five classes are not five conditions of the same electrode. This matters for the interpretation of the results and is taken up again in Section~\ref{sec:limits}.
+
+\section{The segmented version used here}
+The version of the data used in this project is the widely circulated UCI and Kaggle file \emph{Epileptic Seizure Recognition}. Each 4096-sample recording was cut into 23 consecutive chunks of 178 samples (about $1.03$~s; the few samples left over at the end are dropped), and the rows were then shuffled. The file has $11\,500$ rows, one per chunk, with 178 sample columns, a class label from 1 to 5 and an identifier column. This work recodes the labels as $0,\ldots,4$ with $0$ for seizure.
+
+The file describes classes 2 and 3 with the wording ``the area where the tumour was located'' and ``the healthy brain area''. Judging from the descriptions of the original publication they correspond to sets D and C above. The short names \emph{tumour region} and \emph{healthy region} are kept in the application and in the figures, because they are the names a user of the public file will encounter, but all conclusions in this report treat them simply as two interictal classes.
+
+\section{Data quality checks}
+The following checks were run before any modelling.
+\begin{itemize}
+  \item The file has no missing values. All 178 sample columns are numeric, with values between $-1885$ and $2047$.
+  \item The five classes are exactly balanced, with $2\,300$ rows each.
+  \item There are no duplicated rows.
+  \item \textbf{Recording structure.} The identifier column has the form \code{X<chunk>.V1.<recording>}. Parsing it showed that five recordings have a malformed identifier of the form \code{X8.V14}, in which a dot was lost during export. The class label together with the part of the identifier after the chunk number nevertheless identifies a recording uniquely: it yields exactly $\NRec$ groups of exactly 23 segments each, 100 per class. This grouping is used for the split described below.
+\end{itemize}
+
+\section{Exploratory analysis}
+Figure~\ref{fig:eda-examples} shows one segment per class. The seizure trace has a much larger amplitude and a slow, repetitive shape, whereas the other four classes are small and irregular. Figure~\ref{fig:eda-amp-psd} quantifies this. The median standard deviation of a seizure segment is roughly $280~\mu$V, against about 40 to $60~\mu$V for the other classes, and the mean power spectrum of the seizure class lies above the others by one to two orders of magnitude below 30~Hz.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.92\linewidth]{figures/fig_eda_examples}
+\caption{One randomly chosen one-second segment of each class. Note the larger vertical range of the seizure trace.}\label{fig:eda-examples}
+\end{figure}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.95\linewidth]{figures/fig_eda_amp_psd}
+\caption{(a) Distribution of the standard deviation of a segment per class (outliers not drawn). (b) Mean power spectrum per class, estimated with Welch's method.}\label{fig:eda-amp-psd}
+\end{figure}
+
+The relative power in the classical frequency bands (Figure~\ref{fig:bandpower}) separates the groups further. Eyes-closed segments have the largest share of alpha power (about $0.45$ against at most $0.28$ in the other classes), which is the familiar posterior alpha rhythm of a relaxed subject with closed eyes. The two intracranial interictal classes are dominated by delta and theta power. Seizure segments sit in between, with a large theta share and the largest beta share among the intracranial classes.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.95\linewidth]{figures/fig_bandpower}
+\caption{Mean relative power per frequency band and class, computed on all $\NSeg$ segments.}\label{fig:bandpower}
+\end{figure}
+
+Figure~\ref{fig:spectrograms} shows the time--frequency structure of two longer recordings from the test set. In the example, the seizure recording has persistent narrow-band energy at a few hertz with harmonics, while the healthy recording has broad, weaker power.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.95\linewidth]{figures/fig_spectrograms}
+\caption{Waveform (top) and spectrogram (bottom) of a healthy eyes-open recording and a seizure recording from the held-out test set. Both spectrograms use the same colour scale.}\label{fig:spectrograms}
+\end{figure}
+
+Two observations from this analysis will matter later. First, the seizure class is easy to separate by amplitude alone, so a high score on seizure versus the rest is expected. The interesting question is how well the models separate the four non-seizure states, which look similar to each other. Second, the mean spectra show a narrow peak near 50~Hz in the eyes-closed class, which is consistent with power-line interference in the surface recordings. Since the mains frequency is a property of the recording environment and not of the brain, a model could in principle use it as a shortcut. This is not tested here and is listed under future work.
+
+\section{Training, validation and test split}\label{sec:split}
+The data are divided by recording and not by segment (Figure~\ref{fig:split}). Within each class, the 100 recordings are shuffled with a fixed seed (13) and assigned $60/20/20$ to training, validation and test, so that each part contains all five classes in equal proportion. The split function asserts that no recording appears in more than one part. Table~\ref{tab:split} gives the resulting sizes.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.95\linewidth]{figures/fig_split}
+\caption{Why the split is made by recording. In (a) segments are assigned to the parts at random, so near-copies of the same recording end up in training and in test. In (b) every recording belongs to exactly one part.}\label{fig:split}
+\end{figure}
+
+\begin{table}[htbp]\centering
+\caption{Sizes of the three parts of the data.}\label{tab:split}
+\input{generated/tab_split.tex}
+\end{table}
+
+The training part is used to fit models and, with grouped cross-validation, to compare them. The validation part is used to select the final model and the alarm threshold, and to choose the best epoch of the neural network. The test part is not touched until all choices have been made, and it is evaluated once.
+
+\section{Data licence and ethics}
+The recordings are publicly released for research and anonymised, and the authors ask that the original paper be cited when the data are used \cite{andrzejak2001}. No new patient data were collected in this project.

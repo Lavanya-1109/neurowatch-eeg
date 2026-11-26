@@ -12,7 +12,7 @@ interictal, healthy eyes closed, healthy eyes open).
 
 **4. Why split by recording and not randomly?** Segments from one recording are nearly identical in style.
 A random split puts siblings in train and test, so the model memorises recordings instead of learning seizures
-(data leakage). We measured it: 80.3% random vs 73.5% by recording on 5 classes.
+(data leakage). We measured it: 79.9% random vs 73.4% by recording on 5 classes.
 
 **5. Why is there a validation set?** To choose models and the alarm threshold without touching the test set.
 The test set is used once at the end so the final numbers are unbiased.
@@ -35,11 +35,11 @@ TN/(TN+FP): fraction of normal windows correctly passed.
 the one with the best sensitivity + specificity (Youden's J). Lower threshold = more seizures caught but more
 false alarms.
 
-**11. Why is 5-class accuracy only about 74%?** Some classes are nearly indistinguishable in one channel: tumour-region
+**11. Why is 5-class accuracy only about 73%?** Some classes are nearly indistinguishable in one channel: tumour-region
 vs healthy-region interictal, and eyes open vs closed. The confusion matrix shows exactly this. Seizure vs rest is
-easy (AUC about 0.998).
+easy (ROC-AUC about 0.998).
 
-**12. Which model is best and why an ensemble?** Ensemble by validation macro-F1. Averaging probabilities of different
+**12. Which model is best and why an ensemble?** Ensemble (soft vote) by validation macro-F1. Averaging probabilities of different
 models (trees on features, CNN on raw signal) reduces variance and they make different mistakes.
 
 **13. Did deep learning beat classical ML?** Not clearly: the CNN is about equal to Random Forest on this small
@@ -47,10 +47,10 @@ dataset (6,900 training segments). Deep nets need more data; hand-crafted featur
 honestly is a strength.
 
 **14. What is calibration?** Whether a predicted 80% really means right about 80% of the time. We checked with a
-reliability diagram and ECE (about 0.012).
+reliability diagram and ECE (about 0.014).
 
 **15. What is selective prediction / abstention?** The model answers only when confident and defers otherwise. At
-confidence at least 0.9 it answers 27% of segments with 97.7% accuracy; the rest go to a doctor.
+confidence at least 0.9 it answers 26% of segments with 97.7% accuracy; the rest go to a doctor.
 
 **16. How do you explain a prediction?** Occlusion: hide a window of the signal, see how much the seizure
 probability drops. Big drop means that region mattered. Permutation importance does the same for features

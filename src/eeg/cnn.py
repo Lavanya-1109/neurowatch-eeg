@@ -11,8 +11,6 @@ import torch
 from sklearn.metrics import f1_score
 from torch import nn
 
-from eeg.data import N_SAMPLES
-
 
 class EEGNet1D(nn.Module):
     def __init__(self, n_classes: int = 5, p_drop: float = 0.3, width: int = 16):
@@ -117,5 +115,3 @@ class CNNClassifier:
         m.net.eval()
         return m
 
-
-assert N_SAMPLES == 178

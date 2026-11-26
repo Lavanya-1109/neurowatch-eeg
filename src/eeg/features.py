@@ -19,7 +19,7 @@ FEATURE_NAMES = [
 
 
 def extract_features(X: np.ndarray) -> np.ndarray:
-    """(n, 178) raw segments -> (n, 19) feature matrix."""
+    """(n, 178) raw segments -> (n, 20) feature matrix."""
     X = np.atleast_2d(np.asarray(X, dtype=np.float64))
     eps = 1e-9
     dx, ddx = np.diff(X, axis=1), np.diff(X, n=2, axis=1)

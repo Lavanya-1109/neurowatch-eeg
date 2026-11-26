@@ -33,9 +33,9 @@ PAGES = [
 nav = st.navigation([p for _, p in PAGES], position="hidden")
 rt, c = core.runtime(), core.cfg()
 MODEL_NOTES = {
-    "logreg": "Linear baseline on 19 hand-made EEG features.",
-    "random_forest": "400 decision trees on the same 19 features.",
-    "grad_boosting": "Boosted decision trees on the 19 features.",
+    "logreg": "Linear baseline on 20 hand-made EEG features.",
+    "random_forest": "400 decision trees on the same 20 features.",
+    "grad_boosting": "Boosted decision trees on the 20 features.",
     "cnn": "1D convolutional network reading the raw signal.",
     "ensemble": "Averages the probabilities of all four models.",
 }

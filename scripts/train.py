@@ -29,7 +29,7 @@ from sklearn.model_selection import GroupKFold, cross_val_score, train_test_spli
 from sklearn.pipeline import make_pipeline  # noqa: E402
 from sklearn.preprocessing import FunctionTransformer  # noqa: E402
 
-from eeg.data import CLASS_NAMES, FS, SEIZURE, SHORT_NAMES, load_dataset, split_by_recording  # noqa: E402
+from eeg.data import FS, SEIZURE, SHORT_NAMES, load_dataset, split_by_recording  # noqa: E402
 from eeg.explain import occlusion_importance  # noqa: E402
 from eeg.features import FEATURE_NAMES, extract_features  # noqa: E402
 from eeg.models import PRETTY, SoftVote, feature_models  # noqa: E402
@@ -348,7 +348,7 @@ savefig("11_occlusion.png")
 banner("8. PIPELINE DIAGRAM")
 fig, ax = plt.subplots(figsize=(11, 2.3))
 ax.axis("off")
-steps = ["Raw EEG\n11,500 segments", "EDA &\nquality checks", "Split by\nrecording", "Features\n(19) / raw signal",
+steps = ["Raw EEG\n11,500 segments", "EDA &\nquality checks", "Split by\nrecording", "Features\n(20) / raw signal",
          "Train models\nLR · RF · GB · CNN", "Validate\n& pick threshold", "Test once\nmetrics + errors", "Deploy\nlive demo"]  # fmt: skip
 for k, s in enumerate(steps):
     x = k * 1.3
@@ -362,3 +362,6 @@ savefig("00_pipeline.png")
 
 json.dump(metrics, open(RES / "metrics.json", "w"), indent=2, default=float)
 print("\nsaved results/metrics.json, models/, figures/")
+import runpy  # noqa: E402
+
+runpy.run_path(str(ROOT / "scripts" / "sync_docs.py"), run_name="__main__")  # README / VIVA numbers follow the results

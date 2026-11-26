@@ -13,7 +13,7 @@ if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
 
 from eeg.data import FS, SEIZURE, Dataset, load_dataset, recording_signal  # noqa: E402
-from eeg.explain import alarm_times, occlusion_importance, sliding_probs  # noqa: E402
+from eeg.explain import occlusion_importance, sliding_probs  # noqa: E402
 from eeg.models import PRETTY, load_models  # noqa: E402
 from scipy.signal import spectrogram, welch  # noqa: E402
 

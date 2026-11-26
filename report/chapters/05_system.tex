@@ -1,0 +1,81 @@
+\chapter{System Design and Implementation}\label{ch:system}
+
+\section{Architecture}
+The software has two parts that share their artefacts through files (Figure~\ref{fig:system}). The offline part, one script, loads the data, splits it by recording, trains and evaluates all models, and writes the trained models, the metrics and the figures. The online part is a Streamlit application that loads these artefacts once, caches them, and serves five pages. The library code, which is independent of the user interface, lives in the package \code{eeg}; this separation made it possible to test the data, feature and alarm logic without starting the application.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.97\linewidth]{figures/fig_system}
+\caption{Architecture of NeuroWatch. Dashed boxes are files written by the training script and read by the application.}\label{fig:system}
+\end{figure}
+
+\section{Code organisation}
+Table~\ref{tab:modules} lists the main modules. Everything in this report, including the numbers in the text, is generated from the repository by the scripts in the last rows.
+
+\begin{table}[htbp]\centering\small
+\caption{Main modules of the repository.}\label{tab:modules}
+\begin{tabular}{@{}p{4.3cm}p{9.2cm}@{}}
+\toprule
+File & Responsibility\\
+\midrule
+\code{src/eeg/data.py} & loading the CSV, recovering the recording of each segment, split by recording\\
+\code{src/eeg/features.py} & the 20 time and frequency features\\
+\code{src/eeg/cnn.py} & the 1D CNN, its training loop, saving and loading\\
+\code{src/eeg/models.py} & scikit-learn pipelines, the soft-voting ensemble, loading of saved models\\
+\code{src/eeg/explain.py} & sliding windows, alarm rule, occlusion importance\\
+\code{scripts/train.py} & the complete experiment (Chapter~\ref{ch:method})\\
+\code{app/app.py}, \code{app/views/} & navigation and the five pages\\
+\code{app/core.py} & cached loading of models and data, replay scenarios, spectra\\
+\code{app/ui.py}, \code{app/visuals.py} & interface components, charts, the EEG scope renderer\\
+\code{scripts/make\_report.py} & figures, tables and number macros of this report\\
+\code{tests/} & 15 automated tests\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{The application}
+The application is meant for two audiences: a viewer who wants to understand what the system does, and an examiner who wants to test it. It has five pages, shown in Figures~\ref{fig:ui-overview} to~\ref{fig:ui-report}. A settings panel in the top bar (model, alarm threshold, number of windows in a row, replay speed) applies to all pages.
+
+\screenshot{ui-overview}{Overview page: headline results of the selected model and the status of the system. The drawing is an illustration built from real held-out EEG and is labelled as such.}{fig:ui-overview}
+
+\subsection{Live monitor}
+The monitor replays a recording window by window and shows (Figure~\ref{fig:ui-live}) the signal, the seizure probability of the selected model against the alarm threshold, and a spectrogram of the same signal. It is a replay of real recordings from the held-out test part, not a live feed, and the interface says so. The true onset marker of a stitched recording is hidden until the replay reaches it. Playback can be paused, restarted and scrubbed, and there is an event log. The alarm rule is the one of Section~\ref{sec:replay-method}.
+
+\screenshot{ui-live}{Live monitor during a replay of a healthy recording followed by a seizure recording. Top to bottom: EEG with the model's probability as shading, P(seizure) against the threshold, spectrogram.}{fig:ui-live}
+
+\subsection{Segment explorer}
+Any test segment can be selected by its true class. The page shows the verdict and confidence of the active model, the occlusion map for the predicted class or for the seizure class, the power spectrum of the segment with the band shares, and a table with the answer of every model for the same segment (Figure~\ref{fig:ui-explorer}).
+
+\screenshot{ui-explorer}{Segment explorer with the occlusion map, the class probabilities and the spectral fingerprint of one segment.}{fig:ui-explorer}
+
+\subsection{Upload EEG}
+A user can upload a CSV or text file of numbers, or choose one of two built-in samples taken from the test part (Figure~\ref{fig:ui-upload}). The file is validated before use: unreadable content, fewer than 178 samples, non-finite values and implausible amplitudes (outside the microvolt range of the training data) each produce a specific message. A valid signal is scored with the same sliding-window procedure as in the replay, and the per-window probabilities can be downloaded as a CSV file.
+
+\screenshot{ui-upload}{Upload page. The same scope view is used for uploaded files.}{fig:ui-upload}
+
+\subsection{Model report}
+This page presents the evaluation of Chapter~\ref{ch:results} interactively: model comparison, ROC and precision--recall curves, operating points, confusion matrices, calibration and selective prediction, feature importance and the method summary (Figure~\ref{fig:ui-report}). The curves on this page are computed from the saved models on the test recordings, and all other numbers are read from the metrics file.
+
+\screenshot{ui-report}{Model report page.}{fig:ui-report}
+
+\section{Engineering decisions worth recording}
+\textbf{The split function enforces the protocol.} The function that splits the data (Appendix Listing~\ref{lst:split}) works on recording identifiers and asserts that the three parts share no recording, so the leakage control cannot be bypassed by mistake.
+
+\textbf{Thresholds belong to models.} Because different models produce differently scaled probabilities (the tree ensembles are less confident than the network), each model has its own validation-selected threshold, and the application resets the threshold when the model is changed.
+
+\textbf{Rendering must be faster than the replay clock.} The replay is implemented as a Streamlit fragment that re-runs on a timer. An early version used a timer interval shorter than the time needed to draw one frame; the framework then interrupted every run before the page was complete, and the display froze. The fix was to space the ticks more widely than the frame time and to reveal several windows per tick. Frames are embedded in the page as inline images, because the framework's media store deleted a frame before the browser had fetched it.
+
+\textbf{Documentation follows the results.} A small script rewrites the numbers in the README and in the viva notes from the metrics file after every training run, and the report macros are generated in the same way, which removes a common source of inconsistency between code and text. The same script run exposed one error in the project history: a feature count of 19 had been quoted in the documentation, although the code computes 20 features.
+
+\section{Testing}
+Fifteen automated tests cover the pure functions and the application. They check the shape and value range of the features (a 10~Hz sine must put most of its power in the alpha band), the alarm rule (it needs the stated number of consecutive windows), the occlusion method (it must find the informative region of a toy model), the ensemble averaging, the split (no recording shared, exactly 500 recordings of 23 segments, all rows assigned), the rendering of every page, the propagation of the settings across pages, the replay controls and the upload sample, and the figure and spectrum helpers. In addition, the interactions were checked in a real browser: changing the model, replaying a recording to the end, and uploading a valid file, a file of text and a file that is too short.
+
+\section{Software environment}
+Table~\ref{tab:env} lists the versions used to produce the results. Training and evaluation run on a laptop CPU; no GPU is needed.
+
+\begin{table}[htbp]\centering
+\caption{Software environment of the experiments.}\label{tab:env}
+\input{generated/tab_env.tex}
+\end{table}
+
+\section{Reproducibility}
+Randomness is controlled by fixed seeds (13) for the split, the models and the augmentation. The scripts download nothing: the data file is placed in the \code{data} folder, and \code{python scripts/train.py} then trains everything and writes the metrics, the models and the figures. The tree-based and linear models give identical results on repeated runs on one machine; the neural network, whose operations are not bit-for-bit deterministic across platforms, can differ slightly between machines, which is why the numbers in this report are always taken from the metrics file of the same run as the saved models. The report scripts check this and refuse to build if the saved models do not reproduce the metrics file. The code version used for this report is commit \code{\GitHash}, available at \url{https://github.com/Lavanya-1109/neurowatch-eeg}.

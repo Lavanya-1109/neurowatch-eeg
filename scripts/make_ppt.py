@@ -7,7 +7,7 @@ from PIL import Image
 from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.text import PP_ALIGN
-from pptx.util import Emu, Inches, Pt
+from pptx.util import Inches, Pt
 
 ROOT = Path(__file__).resolve().parents[1]
 M = json.load(open(ROOT / "results" / "metrics.json"))
@@ -139,7 +139,7 @@ text(s, 6.4, 1.6, 6.5, 5, [
 # 7 ----- features
 s = slide("Feature engineering (classical ML)")
 text(s, 0.6, 1.4, 5.6, 5.5, [
-    "19 interpretable features per segment:",
+    "20 interpretable features per segment:",
     "Statistics: mean, std, min, max, peak-to-peak, RMS, skewness, kurtosis",
     "Complexity: line length, zero-crossings, Hjorth mobility and complexity",
     "Frequency (Welch PSD): relative power in delta, theta, alpha, beta, gamma; spectral entropy; peak frequency; total power",
@@ -151,7 +151,7 @@ image(s, "10_feature_importance.png", 6.4, 1.4, 6.6, 4.8)
 s = slide("Models compared")
 text(s, 0.6, 1.4, 6.3, 5.6, [
     "Logistic Regression: linear baseline",
-    "Random Forest: 400 trees on the 19 features",
+    "Random Forest: 400 trees on the 20 features",
     "Gradient Boosting: boosted trees",
     "1D CNN (deep learning): learns filters directly from the raw 178-sample signal. 3 conv blocks (Conv → BatchNorm → ReLU → MaxPool), global avg+max pooling, dropout; AdamW + OneCycle; gain/noise/shift augmentation; best epoch by validation F1.",
     "Ensemble: average of all four models' probabilities (soft voting).",
@@ -193,7 +193,7 @@ text(s, 6.6, 1.6, 6.3, 5, [
     "Seizures are rarely confused with other classes: they look very different.",
     "Most errors: tumour-region vs healthy-region interictal EEG, and eyes open vs eyes closed.",
     "These pairs differ only slightly in a single channel, so even a good model struggles: this limits the 5-class score.",
-    "Per-second precision is ~0.84. In the live demo we require the signal to stay suspicious for 2 windows in a row, which cuts false alarms.",
+    f"Per-second precision is {BC['precision']:.2f}. In the live demo we require the signal to stay suspicious for 2 windows in a row, which cuts false alarms.",
 ], 18, bullets=True)
 
 # 12 ----- trust
@@ -224,7 +224,7 @@ text(s, 0.6, 1.5, 6.0, 5.5, [
     "Single-channel, one public dataset (Bonn); no patient IDs, so patient-level generalisation is untested.",
     "Not clinically validated; not a medical device.",
     "Segments are short and pre-selected; real EEG has noise, artefacts and many channels.",
-    "5-class accuracy is limited (~74%).",
+    f"5-class accuracy is limited ({E['five_class']['accuracy']:.1%}).",
 ], 17, bullets=True)
 text(s, 6.9, 1.5, 6.0, 5.5, [
     "Future work",
@@ -237,7 +237,7 @@ text(s, 6.9, 1.5, 6.0, 5.5, [
 # 15 ----- conclusion
 s = slide("Conclusion")
 text(s, 0.6, 1.5, 12.2, 3.2, [
-    f"Built an end-to-end ML pipeline for EEG seizure detection: EDA, leak-free split, features, 4 models + ensemble, validation, one-shot test, deployment.",
+    "Built an end-to-end ML pipeline for EEG seizure detection: EDA, leak-free split, features, 4 models + ensemble, validation, one-shot test, deployment.",
     f"Seizure detection on unseen recordings: ROC-AUC {B['roc_auc']:.3f}, sensitivity {BC['sensitivity']:.1%}, specificity {BC['specificity']:.1%}.",
     f"Honest evaluation matters: a random split would claim {LK['random_row_split_acc']:.0%} instead of {LK['by_recording_split_acc']:.0%} on the hard 5-class task.",
     "Added trust features: calibration, abstention and explanations.",

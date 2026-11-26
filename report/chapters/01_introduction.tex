@@ -1,0 +1,42 @@
+\chapter{Introduction}\label{ch:intro}
+
+\section{Background}
+Epilepsy is a chronic disorder of the brain in which neurons repeatedly fire in abnormal, synchronised bursts, producing seizures. The World Health Organization estimates that about 50 million people live with epilepsy worldwide, and that most of them are in low- and middle-income countries \cite{who2024}. A seizure can be brief and subtle or prolonged and dangerous, and it usually arrives without warning, which is why many patients and their families would like some form of continuous, automatic supervision.
+
+The standard instrument for looking at the brain's electrical activity is the electroencephalogram (EEG): electrodes record small voltage fluctuations, either on the scalp or directly on the brain surface, typically at a few hundred samples per second. During a seizure the waveform changes in a characteristic way. It becomes larger and more rhythmic, and its power moves toward lower frequencies (Figure~\ref{fig:eda-examples} shows this in the data used here). A trained neurologist can recognise this by eye, but reviewing hours or days of recording is slow and tiring, and it cannot be done in real time for every patient.
+
+\section{Motivation}
+Automatic seizure detection has been studied for decades, and recent deep-learning work reports very high accuracies on public EEG data \cite{roy2019}. Two things make these numbers hard to trust, and they motivated this project. The first is evaluation. EEG recordings are cut into many short, strongly correlated segments, and if segments of one recording appear in both the training and the test set, the model is partly tested on data it has effectively seen. Studies of clinical machine learning have shown that this kind of record-wise evaluation overstates performance compared with evaluating on new subjects \cite{saeb2017}. The second is that a bare class label hides what a clinician actually needs: how sure the model is, when it should abstain, and which part of the signal led to the decision.
+
+The aim here is therefore not to push one more accuracy figure, but to build a complete and honestly evaluated pipeline: from raw recordings to a leak-free experiment, to calibrated probabilities, to explanations, to a working application that someone can try.
+
+\section{Problem statement}
+Let $x \in \mathbb{R}^{178}$ be a one-second window of single-channel EEG sampled at $173.61$~Hz. Two related prediction problems are studied:
+\begin{enumerate}
+  \item \textbf{Five-state classification.} Predict the brain state $y \in \{\text{seizure},\ \text{tumour region},\ \text{healthy region},\ \text{eyes closed},\ \text{eyes open}\}$ of the window.
+  \item \textbf{Seizure detection.} Decide whether the window shows seizure activity, using the predicted probability of the seizure class, $P(\text{seizure}\mid x)$, compared with a threshold $\tau$.
+\end{enumerate}
+In deployment the second problem is applied to a continuous signal: overlapping windows are scored one after the other, and an alarm is raised when the probability stays above $\tau$ for several windows in a row.
+
+\section{Objectives}
+The objectives of the project are the following.
+\begin{enumerate}
+  \item Prepare the Bonn EEG data and verify its quality and structure, including the grouping of segments into recordings.
+  \item Build an experimental protocol that cannot leak information between training and test data, and measure how much a careless protocol would inflate the results.
+  \item Compare classical models on hand-crafted features with a one-dimensional convolutional network on the raw signal, and with an ensemble of both.
+  \item Select models and the alarm threshold on validation data only, and report test performance once, with uncertainty estimates.
+  \item Examine calibration, selective prediction (abstaining when unsure) and explanations of individual decisions.
+  \item Deliver the result as an application that replays recordings, explains single segments and accepts uploaded EEG files.
+\end{enumerate}
+
+\section{Scope and contributions}
+The work uses one public dataset and a single EEG channel. It does not attempt patient-specific modelling, multi-channel analysis or seizure prediction (forecasting a seizure before it starts), and it makes no clinical claim. Within that scope the contributions are:
+\begin{itemize}
+  \item an estimate of how much segment-level leakage inflates the results on this dataset (Section~\ref{sec:leakage});
+  \item a controlled comparison of feature-based and raw-signal models under one protocol, with bootstrap confidence intervals computed over recordings (Section~\ref{sec:ci});
+  \item an analysis of calibration, abstention and explanations, and an event-level replay evaluation of the alarm logic (Sections~\ref{sec:calibration} and~\ref{sec:replay});
+  \item a tested, reproducible implementation, including the Streamlit application and the scripts that regenerate every number in this report.
+\end{itemize}
+
+\section{Organisation of the report}
+Chapter~\ref{ch:lit} reviews related work. Chapter~\ref{ch:data} describes the dataset and the exploratory analysis. Chapter~\ref{ch:method} explains the methodology, and Chapter~\ref{ch:system} the software system. Chapter~\ref{ch:results} presents the results, Chapter~\ref{ch:discussion} discusses them together with the limitations, and Chapter~\ref{ch:conclusion} concludes. The appendices list the reproduction steps, hyperparameters and code excerpts.

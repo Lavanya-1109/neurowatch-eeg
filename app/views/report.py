@@ -136,7 +136,7 @@ with t6:
     st.markdown(
         "- **Data:** Bonn EEG, 11,500 one-second segments from 500 recordings, 5 balanced classes.\n"
         "- **Split:** by recording (300 / 100 / 100) so near-identical segments never leak between train and test.\n"
-        "- **Models:** Logistic Regression, Random Forest, Gradient Boosting on 19 features; 1D CNN on the raw signal; soft-vote ensemble.\n"
+        "- **Models:** Logistic Regression, Random Forest, Gradient Boosting on 20 features; 1D CNN on the raw signal; soft-vote ensemble.\n"
         "- **Selection:** GroupKFold cross-validation on training recordings; validation data picks the model and alarm threshold; the test set is used once.\n"
         "- **Limits:** one dataset, single channel, no patient IDs, not clinically validated. **Not a medical device.**"
     )
