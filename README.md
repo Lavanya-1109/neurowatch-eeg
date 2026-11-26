@@ -31,6 +31,14 @@ Tests: `python -m pytest -q`.
 The ready-made deck is `NeuroWatch_Presentation.pptx` (15 slides; speaker notes on the demo slide).
 Prepare for questions with `VIVA_QA.md`.
 
+## The app (what you will see)
+
+A sidebar with vertical navigation: **Overview** (hero, KPIs, a Control Center with the model, alarm
+threshold, smoothing and speed sliders, brain-state gallery, leaderboard), **Live monitor** (play, pause and
+restart a streamed recording with an alarm), **Segment explorer** (any test segment plus an explanation),
+**Upload EEG** (your own CSV or a built-in sample), **Model report** (all figures).
+Design rules for the UI are in `CLAUDE.md` (colour tokens, components, layout, performance).
+
 ## The ML pipeline
 
 | Stage | What we did | Code |

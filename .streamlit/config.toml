@@ -1,0 +1,16 @@
+# Design tokens live here (theme) and in app/ui.py (extra colours). See CLAUDE.md.
+[theme]
+base = "dark"
+primaryColor = "#5b8def"
+backgroundColor = "#0b1020"
+secondaryBackgroundColor = "#131a2e"
+textColor = "#e6eaf5"
+font = "sans-serif"
+baseRadius = "large"
+borderColor = "#27324f"
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false
