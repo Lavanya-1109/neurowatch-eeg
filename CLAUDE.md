@@ -8,50 +8,50 @@ Never invent medical claims: it is a research demo, **not a medical device**.
 `python -m pytest -q` · `python scripts/train.py` · `python -m streamlit run app/app.py` ·
 `python scripts/make_ppt.py`. Give the user one command per line, no shell prompt.
 
-## UI design system: "Neural Signal Intelligence Console" (Streamlit 1.67, dark)
+## UI design system v3: editorial, soft charcoal (Streamlit 1.67)
+Inspired by research-technology sites: huge tight display type, thin hairlines, square corners, whitespace.
 Do NOT invent new styles. Reuse `app/ui.py` components and the tokens in `app/theme.css` (:root).
 
-**Tokens** (single source: `app/theme.css` :root, mirrored in `app/ui.py::TOKENS` and `.streamlit/config.toml`)
+**Tokens** (source: `app/theme.css` :root; mirrored in `ui.TOKENS`, `visuals.py` and `.streamlit/config.toml`)
 | token | value | use |
 |---|---|---|
-| bg / bg2 / panel / line | #080F1B / #0D1827 / #142438 / #263A50 | page / panels / inset surfaces / borders |
-| teal | #54E4CF | primary accent, EEG traces, actions, active nav |
-| lime | #C5F36A | normal / all-clear states, alarm threshold line |
-| coral | #FF776F | seizure and alarm states ONLY |
-| text / muted | #ECF3FA / #8FA3B9 | body / captions |
-Fonts: Space Grotesk (headings, UI) + IBM Plex Mono (technical labels, numbers, timestamps).
-Five brain-state colours are fixed in `TOKENS["classes"]`. Colour carries meaning: coral = seizure,
-lime = normal, teal = signal. No extra glows, shadows or gradients (one subtle gradient in the hero only).
+| bg / bg2 / surface | #0F1417 / #12181C / #161D22 | page / stage panels / popovers |
+| line / line2 | #252E35 / #323D46 | hairlines / control borders |
+| text / muted / dim | #F1F3F2 / #8B959D / #5F6A73 | body / captions / meta |
+| peri | #9AA2FF | brand emphasis, EEG trace, active states |
+| blue | #4A4FEE | the single primary button per screen |
+| cyan | #7CC4D0 | normal / all-clear / thresholds |
+| alert | #EA8472 | seizure and alarm ONLY |
+Fonts: Inter Tight (display + UI; tight tracking on headings) and JetBrains Mono (numbers, timestamps).
+Square corners everywhere (`baseRadius = "none"`). No glow, shadows or card fills except the scope stage.
+Five brain-state colours: `TOKENS["classes"]` (seizure=alert, tumour=sand, healthy area=peri, eyes closed=cyan, eyes open=silver).
 
-**Honesty rule**: decorative visuals must be labelled. Real EEG traces say "REAL EEG · held-out"; the
-hero scan cursor is documented as decorative; the Live monitor is labelled a *replay*, not a live feed.
-Never fake signals or numbers: all values come from `results/metrics.json` or the models.
+**Honesty rule**: decorative graphics are labelled. The hero brain is an *illustration* whose contour lines are
+displaced by real held-out EEG (never a prediction); the Live monitor is a *replay*, not a live feed; the true
+onset is only drawn once the replay reaches it. Never fake signals or numbers.
 
-**Shell**: `app/app.py` = custom branded sidebar rail (`st.navigation(position="hidden")` + keyed
-`st.page_link`s with CSS-mask icons and a key-based active state `nav_<slug>__active`) + system status.
-Pages live in `app/views/`. Shared settings (model, threshold, windows in a row, speed) are edited only
-in the Overview "Control center" and read through `core.cfg()` (widgets rebuilt from the dict, so state
-survives page changes).
+**Layout**: no sidebar. `app/app.py` builds a top bar (logo, keyed `st.page_link`s with an underline for the active
+page, `nav_<slug>__active`) and a global **Settings** popover (model, alarm threshold, windows in a row, replay speed).
+Settings live ONLY there and are read through `core.cfg()`. Pages (`app/views/`): Overview is minimal by design (hero,
+3 numbers, a status strip); detail belongs on the other pages. Page header = `ui.page_head(kicker, title, lede)`;
+sections are separated by whitespace and hairlines, not boxes.
 
-**Components** (`app/ui.py`): `page_header`, `panel`/`scope_panel` (keyed containers), `panel_title`,
-`kicker`, `chip`, `readout(s)`, `gauge`, `banner`, `notice`, `metric_card`, `leaderboard`, `flow`,
-`bar_rows`, `hero_scope`, `montage`, charts: `show_trace`, `prob_bars`, `explain_chart`,
-`compare_chart`, `curve_chart`, `confusion_chart`, `hbar_chart`; all charts go through `ui.finish()`.
-HTML is rendered with `st.html` (`ui.html`). `st.html` strips inline `<svg>`, so SVG is embedded with
-`ui.svg_img` (base64 image; its own CSS animation still runs). CSS is minified before injection
-(a blank line would break a `<style>` block in markdown).
+**Graphics** (`app/visuals.py`): `logo_mark`, `brain_field`, `scope_png` (matplotlib: glow trace + probability +
+real spectrogram, one time axis), `png_img`, `svg_img`. Charts in `ui.py` (Altair) all go through `ui.finish()`.
+`st.html` strips inline `<svg>`, so SVG is embedded as an image (its CSS animation still runs). Fast-changing frames
+are inlined as data URIs: Streamlit's media server deletes a frame before the browser fetches it.
 
-**Styling hooks**: only `data-testid`, `role`, and `st-key-*` classes (from container keys). Prefix
-custom classes with `nw-`. Respect `prefers-reduced-motion`; keep focus outlines.
+**Live replay rules**: a frame takes ~0.3 s to render, so fragment ticks must be spaced wider (see `DELAY` / `STEP`
+in `views/live.py`); Streamlit interrupts a fragment run that is still going when the next tick fires, and the
+later elements would never draw. A finishing replay triggers exactly one `st.rerun()`.
 
-**Performance**: `@st.cache_resource` for models/data, `@st.cache_data` for per-selection work
-(`core.build_scenario`, `core.segment_report`, `core.test_curves`), `st.fragment` for playback and the
-explorer, callbacks for settings. The live replay advances 2 windows per tick; a finishing replay
-triggers exactly one `st.rerun()`.
+**Styling hooks**: only `data-testid`, `role`, `st-key-*` classes. Prefix custom classes `nw-`. Minify CSS before
+injecting (a blank line breaks a `<style>` block in markdown). Respect `prefers-reduced-motion`; keep focus outlines.
 
-**Copy**: plain language for a non-expert audience; state limitations; no hype words.
+**Performance**: `@st.cache_resource` for models/data; `@st.cache_data` for per-selection work (`core.build_scenario`,
+`segment_report`, `segment_psd`, `model_agreement`, `test_curves`); `st.fragment` for playback and the explorer.
 
 ## Visual QA (required for UI changes)
-Run the app and screenshot each page with Playwright at 1440, 1280 and 390 px wide (use a tall viewport,
-widgets below the fold are not rendered). Fix spacing/overflow one page at a time. Always restart
-`streamlit run` after editing `app/ui.py` or `theme.css` before re-screenshotting.
+Screenshot every page with Playwright at 1440x900, 1280x800 and 390 px wide (use a tall viewport: widgets below the fold
+are not rendered). Restart `streamlit run` after editing `ui.py`, `visuals.py` or `theme.css`. Verify interactions in a real
+browser (settings, replay, upload valid / invalid / too-short files), not only with AppTest.

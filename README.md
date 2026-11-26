@@ -33,22 +33,23 @@ Prepare for questions with `VIVA_QA.md`.
 
 ## The app (what you will see)
 
-A "Neural Signal Intelligence Console": a branded sidebar rail (Overview, Live monitor, Segment explorer,
-Upload EEG, Model report) with a system-status block, dark oscilloscope-inspired visuals, and real EEG
-everywhere a trace is drawn.
+An editorial, soft-charcoal interface with a top bar (Overview, Live monitor, Segment explorer, Upload EEG,
+Model report) and a global **Settings** popover (model, alarm threshold, windows in a row, replay speed).
 
-* **Overview:** hero with two real test segments on a shared scale, four result cards (ROC-AUC with its
-  ROC curve, sensitivity, specificity, 5-state accuracy with per-state recall), the Control center (model,
-  alarm threshold, windows in a row, playback speed; shared by every page), signal montage, leaderboard.
-* **Live monitor:** replays real unseen recordings window by window (not a live feed): scope, probability
-  strip, alarm banner, readouts and event log; Play / Pause / Restart.
-* **Segment explorer:** pick any test segment, see amplitude readouts, the occlusion map and the verdict.
-* **Upload EEG:** drag-and-drop CSV/TXT with validation and staged progress, or one-click samples.
-* **Model report:** comparison, ROC/PR curves computed from the real test predictions, operating points,
-  confusion matrices, calibration, selective prediction, feature importance and method.
+* **Overview:** a large headline, a contour-line brain drawn from real held-out EEG (an illustration, not a
+  prediction), three headline numbers and a small status strip. Detail lives on the other pages.
+* **Live monitor:** replays real unseen recordings window by window (not a live feed): a glowing EEG trace, the
+  model's P(seizure) against the alarm threshold, and a real spectrogram of the same signal. Play, pause, restart,
+  scrub, previous/next recording, event log. The true onset appears only when the replay reaches it.
+* **Segment explorer:** any test segment with its verdict, confidence, occlusion map, spectral fingerprint and a
+  table of what every model says.
+* **Upload EEG:** drag-and-drop CSV/TXT with validation and clear errors, the same scope view, and a
+  per-window predictions download.
+* **Model report:** comparison, ROC/PR curves from the real test predictions, operating points, confusion
+  matrices, calibration, selective prediction, feature importance and method.
 
-Design rules are in `CLAUDE.md`; colours and fonts are tokens in `app/theme.css`. Fonts (Space Grotesk,
-IBM Plex Mono) load from Google Fonts; offline, the app falls back to system fonts and stays usable.
+Design rules: `CLAUDE.md`. Tokens: `app/theme.css`. Fonts (Inter Tight, JetBrains Mono) load from Google Fonts;
+offline, system fonts are used.
 
 ## The ML pipeline
 

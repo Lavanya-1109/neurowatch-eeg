@@ -15,6 +15,7 @@ if str(ROOT / "src") not in sys.path:
 from eeg.data import FS, SEIZURE, Dataset, load_dataset, recording_signal  # noqa: E402
 from eeg.explain import alarm_times, occlusion_importance, sliding_probs  # noqa: E402
 from eeg.models import PRETTY, load_models  # noqa: E402
+from scipy.signal import spectrogram, welch  # noqa: E402
 
 REC_TYPES = {
     "Seizure": 0, "Interictal: tumour region": 1, "Interictal: healthy region": 2,
@@ -96,7 +97,8 @@ def build_scenario(model_key: str, scenario: str, rec_type: str, seed: int) -> d
         r = pool[seed % len(pool)]
         signal, onset, note = recording_signal(rt.ds, r), None, f"One {rec_type.lower()} recording."
     starts, probs = sliding_probs(rt.models[model_key].predict_proba, signal)
-    return {"signal": signal.astype(np.float32), "onset": onset, "starts": starts, "probs": probs, "note": note}
+    return {"signal": signal.astype(np.float32), "onset": onset, "starts": starts, "probs": probs, "note": note,
+            "spec": spectro(signal)}
 
 
 def rec_name(rt: Runtime, r: int) -> str:
@@ -178,3 +180,50 @@ def test_curves(model_key: str) -> dict:
     taus = np.linspace(0, 0.99, 60)
     sel = [(float((conf >= t).mean()), float(correct[conf >= t].mean())) for t in taus if (conf >= t).any()]
     return {"roc": (fpr[keep], tpr[keep]), "pr": (rec[keep_pr], prec[keep_pr]), "calib": calib, "selective": sel}
+
+
+# --------------------------------------------------------------------- spectral views
+@st.cache_data(show_spinner=False)
+def spec_range() -> tuple[float, float]:
+    """Fixed log-power colour range from a sample of real recordings, so spectrograms are comparable."""
+    rt = runtime()
+    rng = np.random.default_rng(1)
+    vals = []
+    for r in rng.choice(rt.test_recs, 40, replace=False):
+        _, _, sxx = spectrogram(recording_signal(rt.ds, int(r)), fs=FS, nperseg=128, noverlap=112, nfft=512)
+        vals.append(np.log10(sxx[:, ::8] + 1e-6).ravel())
+    v = np.concatenate(vals)
+    return float(np.percentile(v, 4)), float(np.percentile(v, 99.6))
+
+
+def spectro(signal: np.ndarray) -> dict:
+    """Time-frequency power (0-40 Hz) of the actual signal, scaled to 0..1 for display."""
+    f, t, sxx = spectrogram(np.asarray(signal, float), fs=FS, nperseg=128, noverlap=112, nfft=512)
+    keep = f <= 40
+    lo, hi = spec_range()
+    z = np.clip((np.log10(sxx[keep] + 1e-6) - lo) / (hi - lo), 0, 1)
+    return {"f": f[keep], "t": t, "Z": z}
+
+
+@st.cache_data(show_spinner=False)
+def segment_psd(row: int) -> dict:
+    x = runtime().ds.X[row].astype(float)
+    f, pxx = welch(x, fs=FS, nperseg=64, noverlap=32, nfft=256)
+    keep = (f >= 0.5) & (f <= 60)
+    f, pxx = f[keep], pxx[keep]
+    bands = {"δ delta": (0.5, 4), "θ theta": (4, 8), "α alpha": (8, 13), "β beta": (13, 30), "γ gamma": (30, 60)}
+    tot = pxx.sum()
+    rel = {b: float(pxx[(f >= lo) & (f < hi)].sum() / tot) for b, (lo, hi) in bands.items()}
+    return {"f": f, "p": pxx, "rel": rel}
+
+
+@st.cache_data(show_spinner=False)
+def model_agreement(row: int) -> list[dict]:
+    """What every model says about one segment."""
+    rt = runtime()
+    x = rt.ds.X[row][None]
+    out = []
+    for k, m in rt.models.items():
+        pr = m.predict_proba(x)[0]
+        out.append({"key": k, "model": PRETTY[k], "pred": int(pr.argmax()), "conf": float(pr.max()), "p_seizure": float(pr[SEIZURE])})
+    return out

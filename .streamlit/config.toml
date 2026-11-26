@@ -1,13 +1,13 @@
-# Design tokens: see app/theme.css (:root) and CLAUDE.md. Fonts are loaded from Google Fonts by the CSS.
+# Design tokens: see app/theme.css (:root) and CLAUDE.md. Fonts (Inter Tight, JetBrains Mono) load from Google Fonts via the CSS.
 [theme]
 base = "dark"
-primaryColor = "#54E4CF"
-backgroundColor = "#080F1B"
-secondaryBackgroundColor = "#0D1827"
-textColor = "#ECF3FA"
+primaryColor = "#9AA2FF"
+backgroundColor = "#0F1417"
+secondaryBackgroundColor = "#12181C"
+textColor = "#F1F3F2"
 font = "sans-serif"
-baseRadius = "large"
-borderColor = "#263A50"
+baseRadius = "none"
+borderColor = "#323D46"
 
 [client]
 toolbarMode = "minimal"

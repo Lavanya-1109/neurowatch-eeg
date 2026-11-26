@@ -2,41 +2,50 @@ import streamlit as st
 
 import core
 import ui
+import visuals
 from eeg.data import FS, SEIZURE
 from eeg.explain import alarm_times
 
 c = core.cfg()
 S = st.session_state
-T = ui.T
 MIN_K = 6  # windows shown when playback starts
-DELAY = {"slow": 0.6, "normal": 0.3, "fast": 0.15}
-STEP = 2  # windows revealed per tick (1 s of signal): fewer, lighter frames keep the browser in sync
+# A frame takes ~0.3 s to render, so ticks must be spaced wider than that: Streamlit interrupts a fragment
+# run that is still going when the next tick fires, and the later elements would never be drawn.
+DELAY = {"slow": 1.2, "normal": 0.8, "fast": 0.6}
+STEP = {"slow": 2, "normal": 3, "fast": 5}  # windows revealed per tick
 
-ui.page_header("Signal · replay", "Live monitor",
-               "Replays real, unseen EEG recordings window by window and shows how the model reacts.",
-               ui.chip("replay of real recordings · not a live feed", "teal"))  # fmt: skip
+ui.page_head("Live monitor", 'Watch the signal.<br><span class="a">Watch the model.</span>',
+             "A replay of real, unseen recordings, window by window. The model's seizure probability and a time–frequency view appear as the signal arrives.",
+             ui.chip("Replay · not a live feed", "peri"))  # fmt: skip
 
-# ---- instrument bar
-with ui.panel("livebar"):
-    a, b, d, e, f = st.columns([2.1, 1.5, 0.75, 0.75, 0.8], gap="small", vertical_alignment="bottom")
-    scenario_label = a.segmented_control("Scenario", ["Healthy → Seizure", "Single recording"], default="Healthy → Seizure",
-                                         key="live_scenario", help="Healthy → Seizure joins two real recordings so the true onset is known.") or "Healthy → Seizure"  # fmt: skip
+# ---- selection bar (single thin row)
+S.setdefault("live_seed", 0)
+with st.container(key="livebar"):
+    a, b, d, e, f, g = st.columns([1.9, 1.5, 0.95, 0.8, 0.8, 0.9], gap="small", vertical_alignment="bottom")
+    scenario_label = a.segmented_control("Scenario", ["Healthy → Seizure", "Single recording"], default="Healthy → Seizure", key="live_scenario",
+                                         help="Healthy → Seizure joins two real recordings, so the true onset is known.") or "Healthy → Seizure"  # fmt: skip
     scenario = "stitched" if scenario_label.startswith("Healthy") else "single"
     rec_type = "Seizure"
     if scenario == "single":
         rec_type = b.selectbox("Recording type", list(core.REC_TYPES), key="live_type")
-    else:
-        b.caption("12 s healthy recording, then a seizure recording.")
-    seed = d.number_input("Example", 0, max(core.n_examples(scenario, rec_type) - 1, 0), 0, key="live_seed",
-                          help="Different held-out recordings.")  # fmt: skip
+    n_ex = max(core.n_examples(scenario, rec_type), 1)
+    S.live_seed = int(S.live_seed) % n_ex
+    d.markdown(f'<div class="nw-cap" style="padding-bottom:.55rem">Example <b class="nw-mono">{S.live_seed + 1}</b> of {n_ex}</div>', unsafe_allow_html=True)
 
-sc = core.build_scenario(c["model"], scenario, rec_type, int(seed))
-starts, probs, signal, onset = sc["starts"], sc["probs"], sc["signal"], sc["onset"]
+    def _step(delta):
+        S.live_seed = (int(S.live_seed) + delta) % n_ex
+
+    e.button("← Prev", on_click=_step, args=(-1,), width="stretch")
+    f.button("Next →", on_click=_step, args=(1,), width="stretch")
+
+seed = int(S.live_seed)
+sc = core.build_scenario(c["model"], scenario, rec_type, seed)
+starts, probs, signal, onset, spec = sc["starts"], sc["probs"], sc["signal"], sc["onset"], sc["spec"]
 p = probs[:, SEIZURE]
 n = len(starts)
 
 # ---- playback state (reset whenever the selection changes)
-sig = (c["model"], scenario, rec_type, int(seed))
+sig = (c["model"], scenario, rec_type, seed)
 if S.get("live_sig") != sig:
     S.update(live_sig=sig, live_k=None, live_play=False, live_toasted=False)
 S.setdefault("live_k", None)
@@ -56,9 +65,9 @@ def _restart():
     S.live_k, S.live_play, S.live_toasted = MIN_K, True, False
 
 
-e.button("Pause" if S.live_play else "Play", on_click=_toggle, type="primary", width="stretch",
-         icon=":material/pause:" if S.live_play else ":material/play_arrow:")  # fmt: skip
-f.button("Restart", on_click=_restart, width="stretch", icon=":material/replay:")
+with g:
+    st.button("Pause" if S.live_play else "Play", on_click=_toggle, type="primary", width="stretch",
+              icon=":material/pause:" if S.live_play else ":material/play_arrow:")  # fmt: skip
 
 
 def tc(sec: float) -> str:
@@ -70,7 +79,7 @@ def stage():
     k = S.live_k
     just_finished = False
     if S.live_play:
-        k = (k or MIN_K) + STEP
+        k = (k or MIN_K) + STEP[c["speed"]]
         if k >= n:
             k, S.live_play, just_finished = n, False, True
         S.live_k = k
@@ -80,55 +89,58 @@ def stage():
     t_now = (starts[shown - 1] + 178) / FS
     S.alarm_state = "alert" if alarm is not None else ("ok" if k is not None else S.get("alarm_state", "armed"))
 
-    main, side = st.columns([3.2, 1], gap="medium")
-    with main, ui.scope_panel("main"):
-        ui.html(f"""<div class="nw-panelhead"><div class="nw-kicker teal">CH 1 · single-channel EEG · {FS:.2f} Hz</div>
-        <div class="nw-mono" style="font-size:.85rem;color:var(--muted)">T <span style="color:var(--text)">{tc(t_now)}</span> / {tc(len(signal) / FS)}</div></div>""")
+    if alarm is not None:
+        ui.line_status("alert", "Seizure alarm", f"P(seizure) {cur:.2f}")
+        if S.live_play and not S.get("live_toasted"):
+            st.toast("Seizure alarm raised", icon="🚨")
+            S.live_toasted = True
+    elif k is None:
+        ui.line_status("", "Ready. Press Play to replay this recording.", f"{n} windows")
+    else:
+        ui.line_status("ok", "Monitoring", f"P(seizure) {cur:.2f}")
+
+    png = visuals.scope_png(signal, FS, starts, p, thr, k, onset, alarm, spec)
+    with st.container(key="scope_stage"):
+        ui.html(ui.stage_head(f"EEG · single channel · {FS:.2f} Hz", f"T {tc(t_now)} / {tc(len(signal) / FS)}"))
+        ui.html(visuals.png_img(png, "EEG trace, seizure probability and spectrogram"))
+    ui.html(f'<div class="nw-note" style="margin:.7rem 0 2.4rem">{sc["note"]} Top: the signal, shaded by the model\'s seizure probability. Middle: P(seizure) against the alarm threshold. Bottom: power by frequency band (δ θ α β) from the same signal.</div>')
+
+    full_alarm = alarm_times(p, thr, consec)
+    if alarm is None:
+        alarm_cell = ("Alarm", "—", "", "not raised yet" if k is not None else ("none in this recording" if full_alarm is None else "will be raised"), "")
+    elif onset is not None:
+        alarm_cell = ("Alarm delay", f"{(starts[alarm] + 178 - onset) / FS:.1f}", "s", "After the true onset.", "alert")
+    else:
+        alarm_cell = ("First alarm", f"{(starts[alarm] + 178) / FS:.1f}", "s", "", "alert")
+    left, right = st.columns([2.6, 1.3], gap="large")
+    with left:
+        ui.spec_row([
+            ("P(seizure) now", f"{cur:.2f}", "", f"threshold {thr:.2f} · {consec} in a row", "alert" if cur >= thr else "cyan"),
+            ("Peak so far", f"{float(p[:shown].max()):.2f}", "", "", "alert" if p[:shown].max() >= thr else ""),
+            ("Window", f"{shown}", f"/ {n}", "overlapping 1 s windows"),
+            alarm_cell,
+        ], tight=True)
+    with right:
+        ev = ['<div><span>00:00.0</span><b>Replay started</b></div>']
+        if onset is not None and t_now >= onset / FS:
+            ev.append(f'<div><span>{tc(onset / FS)}</span><b>True seizure onset</b></div>')
         if alarm is not None:
-            ui.banner("alert", "SEIZURE ALARM", f"P(seizure) {cur:.2f}")
-            if S.live_play and not S.get("live_toasted"):
-                st.toast("Seizure alarm raised", icon="🚨")
-                S.live_toasted = True
-        elif k is None:
-            ui.banner("idle", "READY · press Play to replay this recording", f"{n} windows")
-        else:
-            ui.banner("ok", "MONITORING", f"P(seizure) {cur:.2f}")
-        ui.show_trace(signal, FS, starts, p, thr, k, onset, alarm)
-        ui.html(f'<div class="nw-note">{sc["note"]} Coral shading = the model\'s seizure probability per window. Dashed lime line = alarm threshold ({thr:.2f}).</div>')
-    with side:
-        with ui.panel("prob"):
-            ui.kicker("P(seizure) now")
-            tone = "var(--coral)" if cur >= thr else "var(--lime)"
-            ui.html(f'<div class="nw-big" style="color:{tone};margin:.5rem 0 .7rem">{cur:.2f}</div>{ui.gauge(cur, thr, T["coral"] if cur >= thr else T["lime"])}'
-                    f'<div class="nw-cap nw-mono" style="margin-top:.45rem">threshold {thr:.2f} · {consec} in a row</div>')
-        full_alarm = alarm_times(p, thr, consec)
-        ui.html(ui.readout("Window", f"{shown}", f"/ {n}"))
-        ui.html(ui.readout("Peak so far", f"{float(p[:shown].max()):.2f}", tone="alert" if p[:shown].max() >= thr else ""))
-        if alarm is None:
-            ui.html(ui.readout("Alarm", "none yet" if k is not None else ("none" if full_alarm is None else "will fire")))
-        elif onset is not None:
-            ui.html(ui.readout("Alarm delay", f"{(starts[alarm] + 178 - onset) / FS:.1f}", "s", "alert", "Time from the true seizure onset (stitch point) to the alarm."))
-        else:
-            ui.html(ui.readout("First alarm at", f"{(starts[alarm] + 178) / FS:.1f}", "s", "alert"))
-        with ui.panel("log"):
-            ui.kicker("Event log")
-            ev = ['<div><span>00:00.0</span><b>Replay started</b></div>']
-            if onset is not None and t_now >= onset / FS:
-                ev.append(f'<div><span>{tc(onset / FS)}</span><b>True seizure onset</b></div>')
-            if alarm is not None:
-                ev.append(f'<div class="alert"><span>{tc((starts[alarm] + 178) / FS)}</span><b>ALARM raised</b></div>')
-            ui.html(f'<div class="nw-log" style="margin-top:.5rem">{"".join(ev)}</div>')
+            ev.append(f'<div class="alert"><span>{tc((starts[alarm] + 178) / FS)}</span><b>Alarm raised</b></div>')
+        ui.html(f'<div class="nw-kicker muted" style="padding-top:1.2rem;border-top:1px solid var(--line)">Event log</div><div class="nw-log">{"".join(ev)}</div>')
     if just_finished:
         st.rerun()  # refresh the Play button label once playback finishes (one-shot, no loop)
 
 
 st.fragment(run_every=DELAY[c["speed"]] if S.live_play else None)(stage)()
 
-with st.expander("How to read this screen"):
-    st.markdown(
-        "- **Top trace:** the EEG signal in microvolts. Coral shading shows how seizure-like the model thinks each 1-second window is.\n"
-        "- **Lower strip:** the seizure probability over time; the lime line is the alarm threshold.\n"
-        "- The alarm fires when the probability stays above the threshold for the chosen number of windows in a row. "
-        "Change these settings in the **Control center** on the Overview page.\n"
-        "- This is a **replay of real recordings the models never saw**, not a live measurement."
-    )
+# ---- scrub (only while paused / finished, so it never fights the playback loop)
+if not S.live_play:
+    shown_now = n if S.live_k is None else min(S.live_k, n)
+    key = f"pos_{shown_now}_{S.live_sig}"
+
+    def _scrub():
+        S.live_k, S.live_play = int(S[key]), False
+
+    st.slider("Scrub through the recording · window", MIN_K, n, shown_now, key=key, on_change=_scrub,
+              help="Move to any point of the replay. Playback pauses.")  # fmt: skip
+    st.button("Restart replay", on_click=_restart, icon=":material/replay:")
