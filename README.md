@@ -33,11 +33,22 @@ Prepare for questions with `VIVA_QA.md`.
 
 ## The app (what you will see)
 
-A sidebar with vertical navigation: **Overview** (hero, KPIs, a Control Center with the model, alarm
-threshold, smoothing and speed sliders, brain-state gallery, leaderboard), **Live monitor** (play, pause and
-restart a streamed recording with an alarm), **Segment explorer** (any test segment plus an explanation),
-**Upload EEG** (your own CSV or a built-in sample), **Model report** (all figures).
-Design rules for the UI are in `CLAUDE.md` (colour tokens, components, layout, performance).
+A "Neural Signal Intelligence Console": a branded sidebar rail (Overview, Live monitor, Segment explorer,
+Upload EEG, Model report) with a system-status block, dark oscilloscope-inspired visuals, and real EEG
+everywhere a trace is drawn.
+
+* **Overview:** hero with two real test segments on a shared scale, four result cards (ROC-AUC with its
+  ROC curve, sensitivity, specificity, 5-state accuracy with per-state recall), the Control center (model,
+  alarm threshold, windows in a row, playback speed; shared by every page), signal montage, leaderboard.
+* **Live monitor:** replays real unseen recordings window by window (not a live feed): scope, probability
+  strip, alarm banner, readouts and event log; Play / Pause / Restart.
+* **Segment explorer:** pick any test segment, see amplitude readouts, the occlusion map and the verdict.
+* **Upload EEG:** drag-and-drop CSV/TXT with validation and staged progress, or one-click samples.
+* **Model report:** comparison, ROC/PR curves computed from the real test predictions, operating points,
+  confusion matrices, calibration, selective prediction, feature importance and method.
+
+Design rules are in `CLAUDE.md`; colours and fonts are tokens in `app/theme.css`. Fonts (Space Grotesk,
+IBM Plex Mono) load from Google Fonts; offline, the app falls back to system fonts and stays usable.
 
 ## The ML pipeline
 

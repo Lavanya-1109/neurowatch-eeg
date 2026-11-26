@@ -141,4 +141,40 @@ def class_examples(seed: int = 3) -> list[np.ndarray]:
     return out
 
 
-__all__ = ["FS", "alarm_times"]
+
+@st.cache_data(show_spinner=False)
+def hero_examples() -> dict:
+    """Two REAL 1-second test segments (healthy eyes-open, seizure) for the hero illustration."""
+    rt = runtime()
+    rng = np.random.default_rng(5)
+    healthy = rt.ds.X[int(rng.choice(test_rows(4)))]
+    seizure = rt.ds.X[int(rng.choice(test_rows(0)))]
+    return {"healthy": healthy, "seizure": seizure}
+
+
+@st.cache_data(show_spinner="Scoring the held-out recordings…")
+def test_curves(model_key: str) -> dict:
+    """ROC / PR / calibration / selective-prediction data computed from the model's real
+    predictions on the 100 held-out test recordings (same data as results/metrics.json)."""
+    from sklearn.metrics import precision_recall_curve, roc_curve
+
+    rt = runtime()
+    rows = test_rows(None)
+    probs = rt.models[model_key].predict_proba(rt.ds.X[rows])
+    y = rt.ds.y[rows]
+    yb = (y == SEIZURE).astype(int)
+    s_ = probs[:, SEIZURE]
+    fpr, tpr, _ = roc_curve(yb, s_)
+    prec, rec, _ = precision_recall_curve(yb, s_)
+    keep = np.unique(np.linspace(0, len(fpr) - 1, 120).astype(int))
+    keep_pr = np.unique(np.linspace(0, len(prec) - 1, 120).astype(int))
+    edges = np.linspace(0, 1, 11)
+    calib = []
+    for lo, hi in zip(edges[:-1], edges[1:], strict=True):
+        m = (s_ > lo) & (s_ <= hi)
+        if m.sum() >= 5:
+            calib.append((float(s_[m].mean()), float(yb[m].mean()), int(m.sum())))
+    conf, correct = probs.max(1), probs.argmax(1) == y
+    taus = np.linspace(0, 0.99, 60)
+    sel = [(float((conf >= t).mean()), float(correct[conf >= t].mean())) for t in taus if (conf >= t).any()]
+    return {"roc": (fpr[keep], tpr[keep]), "pr": (rec[keep_pr], prec[keep_pr]), "calib": calib, "selective": sel}
